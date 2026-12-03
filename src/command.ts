@@ -17,9 +17,16 @@ try {
 } catch {}
 
 const model = data.model?.display_name ?? data.model?.id ?? "?";
-const ctxPct = Math.floor(Number(data.context_window?.used_percentage) || 0);
-const ctxSize = Math.floor(Number(data.context_window?.context_window_size) || 200_000);
-const tokensUsed = Math.floor((ctxSize * ctxPct) / 100);
+// Use real token counts. Since Claude Code 2.1.336, used_percentage is
+// inflated by ~110k tokens; current_usage still matches actual context.
+// Percentage is only a fallback for older versions.
+const cw = data.context_window;
+const u = cw?.current_usage;
+const tokensUsed = u
+  ? (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0)
+  : Math.floor(
+      ((Number(cw?.context_window_size) || 200_000) * (Number(cw?.used_percentage) || 0)) / 100,
+    );
 
 // Read cache, spawn collector if stale
 const cache = readCache();

@@ -42,7 +42,7 @@ StatusLine          — main formatter
 
 ### Context bar rescaling
 
-The context bar does NOT use the raw `used_percentage` from stdin. It rescales: `ctx_pct = tokens_used / COMPACT_AT * 100`, so 100% on the bar = the auto-compact threshold (967k tokens), not the full context window.
+Token count comes from stdin `context_window.current_usage` (`input_tokens + cache_creation_input_tokens + cache_read_input_tokens`). `used_percentage` is only a fallback when `current_usage` is null — since Claude Code 2.1.336 it is inflated by ~110k tokens. The bar then rescales: `ctx_pct = tokens_used / COMPACT_AT * 100`, so 100% on the bar = the auto-compact threshold (967k tokens), not the full context window.
 
 ### 7-day expected usage
 

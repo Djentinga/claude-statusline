@@ -746,7 +746,7 @@ function statusIcon(incident) {
   }
 }
 function formatStatusLine(model2, tokensUsed2, cache2, cwd, promptCache) {
-  const ctxPct2 = Math.min(Math.round(tokensUsed2 / COMPACT_AT * 100), 100);
+  const ctxPct = Math.min(Math.round(tokensUsed2 / COMPACT_AT * 100), 100);
   const git = getGitInfo(cwd);
   const stale2 = isCacheVeryStale(cache2);
   const DIVIDER_W = 80;
@@ -756,8 +756,8 @@ function formatStatusLine(model2, tokensUsed2, cache2, cwd, promptCache) {
   if (promptCacheStr) line1Parts.push(promptCacheStr);
   const line1 = line1Parts.join(SEP2);
   const divider = source_default.dim("\u2500".repeat(DIVIDER_W));
-  const ctxC = ctxColor(ctxPct2);
-  const line2 = `Ctx ${bar(ctxPct2, ctxC)} ${formatTokens(tokensUsed2)}${SEP2}${usageDisplay(cache2?.usage, stale2)}`;
+  const ctxC = ctxColor(ctxPct);
+  const line2 = `Ctx ${bar(ctxPct, ctxC)} ${formatTokens(tokensUsed2)}${SEP2}${usageDisplay(cache2?.usage, stale2)}`;
   const line3 = statusIcon(cache2?.incident);
   return `${line1}
 ${divider}
@@ -775,9 +775,11 @@ try {
 } catch {
 }
 var model = data.model?.display_name ?? data.model?.id ?? "?";
-var ctxPct = Math.floor(Number(data.context_window?.used_percentage) || 0);
-var ctxSize = Math.floor(Number(data.context_window?.context_window_size) || 2e5);
-var tokensUsed = Math.floor(ctxSize * ctxPct / 100);
+var cw = data.context_window;
+var u = cw?.current_usage;
+var tokensUsed = u ? (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) : Math.floor(
+  (Number(cw?.context_window_size) || 2e5) * (Number(cw?.used_percentage) || 0) / 100
+);
 var cache = readCache();
 var stale = isCacheStale(cache);
 if (stale && !isCollectorRunning()) {

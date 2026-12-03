@@ -3,6 +3,13 @@ export interface StdinData {
   context_window?: {
     used_percentage?: number;
     context_window_size?: number;
+    total_input_tokens?: number;
+    current_usage?: {
+      input_tokens?: number;
+      output_tokens?: number;
+      cache_creation_input_tokens?: number;
+      cache_read_input_tokens?: number;
+    } | null;
   };
   cwd?: string;
   prompt_cache?: PromptCache;
