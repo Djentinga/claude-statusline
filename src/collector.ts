@@ -54,11 +54,11 @@ function getClaudeVersion(cache: CacheData | null): string {
   }
 }
 
-async function fetchUsage(version: string): Promise<unknown | null> {
+async function fetchOAuth(endpoint: string, version: string): Promise<unknown | null> {
   try {
     const creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf-8"));
     const token = creds.claudeAiOauth.accessToken;
-    const resp = await fetch("https://api.anthropic.com/api/oauth/usage", {
+    const resp = await fetch(`https://api.anthropic.com/api/oauth/${endpoint}`, {
       headers: {
         Authorization: `Bearer ${token}`,
         "anthropic-beta": "oauth-2025-04-20",
@@ -70,6 +70,22 @@ async function fetchUsage(version: string): Promise<unknown | null> {
   } catch {
     return null;
   }
+}
+
+// Plan name (e.g. "Ultra") comes from the profile endpoint — the usage API
+// still reports a 5h window on plans that have none. Plans rarely change.
+const PLAN_TTL = 60 * 60;
+
+async function getPlan(cache: CacheData | null, version: string): Promise<{ plan?: string; planTs?: number }> {
+  if (cache?.planTs && Date.now() / 1000 - cache.planTs < PLAN_TTL) {
+    return { plan: cache.plan, planTs: cache.planTs };
+  }
+  const profile = (await fetchOAuth("profile", version)) as
+    | { organization?: { plan_display_name?: string } }
+    | null;
+  const plan = profile?.organization?.plan_display_name;
+  if (plan === undefined) return { plan: cache?.plan, planTs: cache?.planTs };
+  return { plan, planTs: Date.now() / 1000 };
 }
 
 function cacheAge(cache: CacheData): number {
@@ -116,7 +132,11 @@ async function main() {
     const versionTs =
       version === cache?.version && cache?.versionTs ? cache.versionTs : Date.now() / 1000;
 
-    const [usage, incident] = await Promise.all([fetchUsage(version), fetchIncident()]);
+    const [usage, incident, { plan, planTs }] = await Promise.all([
+      fetchOAuth("usage", version),
+      fetchIncident(),
+      getPlan(cache, version),
+    ]);
 
     const result = {
       ts: Date.now() / 1000,
@@ -124,6 +144,8 @@ async function main() {
       incident,
       version,
       versionTs,
+      plan,
+      planTs,
     };
 
     // Atomic write: temp file + rename

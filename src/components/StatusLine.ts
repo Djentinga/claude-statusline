@@ -44,7 +44,7 @@ export function formatStatusLine(
 
   // Line 2: Context bar, Usage bars
   const ctxC = ctxColor(ctxPct);
-  const line2 = `Ctx ${bar(ctxPct, ctxC)} ${formatTokens(tokensUsed)}${SEP}${usageDisplay(cache?.usage, stale)}`;
+  const line2 = `Ctx ${bar(ctxPct, ctxC)} ${formatTokens(tokensUsed)}${SEP}${usageDisplay(cache?.usage, stale, cache?.plan)}`;
 
   // Line 3: Claude status
   const line3 = statusIcon(cache?.incident);

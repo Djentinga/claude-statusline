@@ -63,4 +63,7 @@ export interface CacheData {
    *  only re-spawn it once a day rather than on every collector run. */
   version?: string;
   versionTs?: number;
+  /** Plan display name from /api/oauth/profile (e.g. "Ultra"), 1h TTL. */
+  plan?: string;
+  planTs?: number;
 }

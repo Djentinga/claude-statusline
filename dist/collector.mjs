@@ -66,11 +66,11 @@ function getClaudeVersion(cache) {
     return cache?.version ?? "unknown";
   }
 }
-async function fetchUsage(version) {
+async function fetchOAuth(endpoint, version) {
   try {
     const creds = JSON.parse(fs2.readFileSync(CREDS_PATH, "utf-8"));
     const token = creds.claudeAiOauth.accessToken;
-    const resp = await fetch("https://api.anthropic.com/api/oauth/usage", {
+    const resp = await fetch(`https://api.anthropic.com/api/oauth/${endpoint}`, {
       headers: {
         Authorization: `Bearer ${token}`,
         "anthropic-beta": "oauth-2025-04-20",
@@ -82,6 +82,16 @@ async function fetchUsage(version) {
   } catch {
     return null;
   }
+}
+var PLAN_TTL = 60 * 60;
+async function getPlan(cache, version) {
+  if (cache?.planTs && Date.now() / 1e3 - cache.planTs < PLAN_TTL) {
+    return { plan: cache.plan, planTs: cache.planTs };
+  }
+  const profile = await fetchOAuth("profile", version);
+  const plan = profile?.organization?.plan_display_name;
+  if (plan === void 0) return { plan: cache?.plan, planTs: cache?.planTs };
+  return { plan, planTs: Date.now() / 1e3 };
 }
 function cacheAge(cache) {
   return Date.now() / 1e3 - cache.ts;
@@ -116,13 +126,19 @@ async function main() {
     }
     const version = getClaudeVersion(cache);
     const versionTs = version === cache?.version && cache?.versionTs ? cache.versionTs : Date.now() / 1e3;
-    const [usage, incident] = await Promise.all([fetchUsage(version), fetchIncident()]);
+    const [usage, incident, { plan, planTs }] = await Promise.all([
+      fetchOAuth("usage", version),
+      fetchIncident(),
+      getPlan(cache, version)
+    ]);
     const result = {
       ts: Date.now() / 1e3,
       usage,
       incident,
       version,
-      versionTs
+      versionTs,
+      plan,
+      planTs
     };
     const dir = path3.dirname(CACHE_PATH);
     const tmp = path3.join(dir, `.statusline-cache-${process.pid}.tmp`);

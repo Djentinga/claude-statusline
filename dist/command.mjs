@@ -671,11 +671,11 @@ function bar(value, color, cutoff, width = BAR_W) {
 var WINDOW_5H = 5 * 3600;
 var WINDOW_7D = 7 * 24 * 3600;
 var SEP = source_default.dim(" \u2502 ");
-function usageDisplay(usage, stale2) {
+function usageDisplay(usage, stale2, plan) {
   const stalePrefix = stale2 ? source_default.dim("~") : "";
-  if (!usage) {
-    return `${stalePrefix}\u{1F550} ?${SEP}\u{1F4C5} ?`;
-  }
+  const no5h = /ultra/i.test(plan ?? "");
+  const unknown = `${stalePrefix}${no5h ? "" : `\u{1F550} ?${SEP}`}\u{1F4C5} ?`;
+  if (!usage) return unknown;
   const ex = usage.extra_usage;
   if (usage.five_hour == null && usage.seven_day == null && ex?.is_enabled) {
     const util = ex.utilization ?? 0;
@@ -687,26 +687,27 @@ function usageDisplay(usage, stale2) {
     const limitStr = `${sym}${limit.toLocaleString("en-US")}`;
     return `${stalePrefix}\u{1F4B3} ${bar(util, c)} ${source_default[c](usedStr)} / ${limitStr} (${util.toFixed(1)}%)`;
   }
-  const h5 = usage.five_hour;
+  const h5 = no5h ? null : usage.five_hour;
   const d7 = usage.seven_day;
   const h5v = h5?.utilization != null ? Math.floor(h5.utilization) : null;
   const d7v = d7?.utilization != null ? Math.floor(d7.utilization) : null;
-  if (h5v === null && d7v === null) {
-    return `${stalePrefix}\u{1F550} ?${SEP}\u{1F4C5} ?`;
-  }
+  if (h5v === null && d7v === null) return unknown;
   const h5Exp = calcExpected(h5?.resets_at, WINDOW_5H);
   const d7Exp = calcExpected(d7?.resets_at, WINDOW_7D, true);
   const resetTime = resetTimeLocal(h5?.resets_at);
   const parts = [stalePrefix];
-  if (h5v !== null) {
+  if (no5h) {
+  } else if (h5v !== null) {
     const c = budgetColor(h5v, h5Exp);
     const expStr = h5Exp !== null ? String(Math.floor(h5Exp)) : "?";
     parts.push(`\u{1F550} ${bar(h5v, c, h5Exp)} ${source_default[c](String(h5v))} (${expStr})`);
   } else {
     parts.push("\u{1F550} ?");
   }
-  if (resetTime) parts.push(` \u2192 ${resetTime}`);
-  parts.push(SEP);
+  if (!no5h) {
+    if (resetTime) parts.push(` \u2192 ${resetTime}`);
+    parts.push(SEP);
+  }
   if (d7v !== null) {
     const c = budgetColor(d7v, d7Exp);
     const expStr = d7Exp !== null ? String(Math.floor(d7Exp)) : "?";
@@ -757,7 +758,7 @@ function formatStatusLine(model2, tokensUsed2, cache2, cwd, promptCache) {
   const line1 = line1Parts.join(SEP2);
   const divider = source_default.dim("\u2500".repeat(DIVIDER_W));
   const ctxC = ctxColor(ctxPct);
-  const line2 = `Ctx ${bar(ctxPct, ctxC)} ${formatTokens(tokensUsed2)}${SEP2}${usageDisplay(cache2?.usage, stale2)}`;
+  const line2 = `Ctx ${bar(ctxPct, ctxC)} ${formatTokens(tokensUsed2)}${SEP2}${usageDisplay(cache2?.usage, stale2, cache2?.plan)}`;
   const line3 = statusIcon(cache2?.incident);
   return `${line1}
 ${divider}

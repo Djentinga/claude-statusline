@@ -52,6 +52,10 @@ Uses daily granularity (`Math.ceil(elapsed / 86400)` days), not continuous time.
 
 When the usage API returns `five_hour` AND `seven_day` both `null` and `extra_usage.is_enabled`, the account has no rolling 5h/7d windows. `UsageDisplay` swaps the two bars for a single credit-spend bar: `💳 [bar] $used / $limit (util%)`. `extra_usage` credits are in cents (`/100` → currency units).
 
+### Ultra plan
+
+Ultra has no 5h limit, but the usage API still returns a `five_hour` window. The plan name comes from `/api/oauth/profile` (`organization.plan_display_name`), cached as `plan` / `planTs` with a 1h TTL. When it matches `/ultra/i`, `UsageDisplay` hides the 5h bar and reset time. Don't use `subscriptionType` in `.credentials.json` — it's set at sign-in and goes stale after an upgrade.
+
 ## Key constants (in `src/lib/format.ts`)
 
 - `COMPACT_AT = 967_000` — auto-compact token threshold (100% on context bar)
